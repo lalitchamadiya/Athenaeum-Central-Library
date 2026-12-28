@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Members Directory{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Members &amp; Staff</h1>
+    <p class="page-subtitle">Manage library accounts, membership tiers, renewals, and borrowing privileges.</p>
+  </div>
+  <a href="{% url 'accounts:member_create' %}" class="btn btn-brand"><i class="bi bi-person-plus me-1"></i> Add Member</a>
+</div>
+
+<div class="surface-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label">Search</label>
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, email, ID, phone...">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Role</label>
+      <select name="role" class="form-select form-select-sm">
+        <option value="">All Roles</option>
+        {% for val, lbl in roles %}<option value="{{ val }}" {% if role == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Tier</label>
+      <select name="tier" class="form-select form-select-sm">
+        <option value="">All Tiers</option>
+        {% for val, lbl in tiers %}<option value="{{ val }}" {% if tier == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Status</option>
+        <option value="ACTIVE" {% if status == 'ACTIVE' %}selected{% endif %}>Active</option>
+        <option value="EXPIRED" {% if status == 'EXPIRED' %}selected{% endif %}>Expired</option>
+        <option value="SUSPENDED" {% if status == 'SUSPENDED' %}selected{% endif %}>Suspended</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-sm btn-brand w-100">Filter</button>
+    </div>
+  </form>
+</div>
+
+<div class="surface-card">
+  <div class="table-responsive">
+    <table class="table table-modern">
+      <thead><tr><th>Member</th><th>Library ID</th><th>Role / Tier</th><th>Loans</th><th>Expiry</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for m in page_obj %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <div class="avatar-circle">{{ m.initials }}</div>
+              <div>
+                <a href="{% url 'accounts:member_detail' m.pk %}" class="fw-semibold text-dark">{{ m.display_name }}</a>
+                <div class="small text-muted">{{ m.email|default:m.username }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="font-monospace small">{{ m.member_id }}</td>
+          <td>
+            <div class="small fw-medium">{{ m.get_role_display }}</div>
+            <div class="small text-muted">{{ m.get_membership_tier_display }}</div>
+          </td>
+          <td class="small">{{ m.active_loans }} active / {{ m.total_loans }} total</td>
+          <td class="small">{{ m.membership_expiry|date:"M d, Y" }}</td>
+          <td>
+            {% with st=m.effective_status %}
+            <span class="status-pill {% if st == 'ACTIVE' %}pill-success{% elif st == 'EXPIRED' %}pill-warning{% else %}pill-danger{% endif %}">{{ st|title }}</span>
+            {% endwith %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'accounts:member_detail' m.pk %}" class="btn btn-sm btn-light border">View</a>
+            <a href="{% url 'circulation:loan_issue' %}?member={{ m.pk }}" class="btn btn-sm btn-soft" title="Issue book to member">Issue</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No members match your filter criteria.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/pagination.html" %}
+{% endblock %}

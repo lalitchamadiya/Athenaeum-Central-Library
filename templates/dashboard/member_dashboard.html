@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}My Library Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Welcome back, {{ user.first_name|default:user.username }}</h1>
+    <p class="page-subtitle">
+      {{ user.member_id }} • {{ user.get_membership_tier_display }} Member • Valid until {{ user.membership_expiry|date:"M d, Y" }}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'accounts:my_card' %}" class="btn btn-soft"><i class="bi bi-qr-code me-1"></i> Library Card</a>
+    <a href="{% url 'catalog:book_list' %}" class="btn btn-brand"><i class="bi bi-search me-1"></i> Browse Catalog</a>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="kpi-label">Active Loans</div>
+        <div class="kpi-value">{{ active_loans|length }}<span class="fs-6 text-muted fw-normal"> / {{ user.max_loans }}</span></div>
+      </div>
+      <div class="kpi-icon" style="background:var(--accent-blue-bg);color:var(--accent-blue);"><i class="bi bi-book"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="kpi-label">Active Holds</div>
+        <div class="kpi-value">{{ reservations|length }}</div>
+      </div>
+      <div class="kpi-icon" style="background:var(--brand-50);color:var(--brand-800);"><i class="bi bi-clock-history"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="kpi-label">Unpaid Fines</div>
+        <div class="kpi-value {% if unpaid_fines %}text-danger{% endif %}">{{ library_settings.currency_symbol|default:"$" }}{{ unpaid_fines|floatformat:2 }}</div>
+      </div>
+      <div class="kpi-icon" style="background:var(--accent-amber-bg);color:var(--accent-amber);"><i class="bi bi-receipt"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="kpi-label">Total Borrowed</div>
+        <div class="kpi-value">{{ total_borrowed }}</div>
+      </div>
+      <div class="kpi-icon" style="background:#EEF2FF;color:#4338CA;"><i class="bi bi-award"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="surface-card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-journal-bookmark me-2 text-success"></i>Currently Borrowed</span>
+        <a href="{% url 'circulation:loan_list' %}" class="small fw-semibold">Full History</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-modern">
+          <thead><tr><th>Book</th><th>Due Date</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for loan in active_loans %}
+            <tr>
+              <td>
+                <a href="{% url 'catalog:book_detail' loan.copy.book.slug %}" class="fw-semibold text-dark">{{ loan.copy.book.title }}</a>
+                <div class="small text-muted">{{ loan.copy.accession_number }} • Renewed {{ loan.renewals_count }}/{{ user.max_renewals }}</div>
+              </td>
+              <td>{{ loan.due_date|date:"M d, Y" }}</td>
+              <td>
+                {% if loan.is_overdue %}
+                  <span class="status-pill pill-danger">{{ loan.days_overdue }}d overdue</span>
+                {% elif loan.days_remaining <= 2 %}
+                  <span class="status-pill pill-warning">Due in {{ loan.days_remaining }}d</span>
+                {% else %}
+                  <span class="status-pill pill-success">{{ loan.days_remaining }}d left</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if loan.can_renew %}
+                <form method="post" action="{% url 'circulation:loan_renew' loan.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-soft" type="submit">Renew</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">You have no active loans. <a href="{% url 'catalog:book_list' %}">Explore books</a>.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="surface-card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bell me-2 text-success"></i>Notifications</span>
+        <a href="{% url 'circulation:notifications' %}" class="small fw-semibold">All</a>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for n in notifications %}
+        <div class="list-group-item px-3 py-2 {% if not n.is_read %}bg-light{% endif %}">
+          <div class="fw-semibold small">{{ n.title }}</div>
+          <div class="small text-muted">{{ n.message|truncatechars:85 }}</div>
+          <div class="text-muted" style="font-size:11px;">{{ n.created_at|timesince }} ago</div>
+        </div>
+        {% empty %}
+        <div class="p-4 text-center text-muted small">All caught up!</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reservations & Recommendations -->
+{% if reservations %}
+<div class="surface-card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-hourglass-split me-2 text-warning"></i>Your Hold Queue</span>
+    <a href="{% url 'circulation:reservation_list' %}" class="small fw-semibold">Manage Holds</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-modern">
+      <thead><tr><th>Book</th><th>Status</th><th>Queue / Pickup By</th></tr></thead>
+      <tbody>
+        {% for r in reservations %}
+        <tr>
+          <td class="fw-semibold">{{ r.book.title }}</td>
+          <td>
+            {% if r.status == 'READY' %}<span class="status-pill pill-success">Ready for Pickup</span>
+            {% else %}<span class="status-pill pill-warning">Waiting (#{{ r.queue_position }})</span>{% endif %}
+          </td>
+          <td class="small text-muted">
+            {% if r.expires_at %}Pick up by {{ r.expires_at|date:"M d, Y" }}{% else %}Placed {{ r.created_at|date:"M d, Y" }}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="mb-2 d-flex justify-content-between align-items-center">
+  <h5 class="font-serif fw-semibold mb-0">Recommended for You</h5>
+  <a href="{% url 'catalog:book_list' %}" class="small fw-semibold">See More</a>
+</div>
+<div class="row g-3">
+  {% for book in recommended %}
+  <div class="col-6 col-md-3">
+    <a href="{% url 'catalog:book_detail' book.slug %}" class="book-card text-dark">
+      <div class="book-cover-wrap">
+        {% if book.cover_image %}<img src="{{ book.cover_image.url }}" alt="{{ book.title }}">
+        {% else %}<div class="book-cover-fallback" style="background:{{ book.category.color|default:'#1B4332' }};"><div class="font-serif fw-bold">{{ book.title }}</div></div>{% endif %}
+      </div>
+      <div class="book-card-body">
+        <div class="book-card-title">{{ book.title }}</div>
+        <div class="small text-muted text-truncate mt-1">{{ book.authors_display }}</div>
+      </div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

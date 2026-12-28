@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Manage Copies — {{ book.title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Physical Copies</h1>
+    <p class="page-subtitle">{{ book.title }} (ISBN: {{ book.isbn }})</p>
+  </div>
+  <a href="{% url 'catalog:book_detail' book.slug %}" class="btn btn-light border btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Book</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="surface-card">
+      <div class="card-header">Add Physical Copy</div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text small">{{ field.help_text }}</div>{% endif %}
+            {% for err in field.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+          </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-brand w-100">Add Copy</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="card-header">Existing Copies ({{ copies|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-modern">
+          <thead><tr><th>Accession #</th><th>Shelf</th><th>Condition</th><th>Status</th><th>Price</th><th></th></tr></thead>
+          <tbody>
+            {% for c in copies %}
+            <tr>
+              <td class="font-monospace fw-medium small">{{ c.accession_number }}</td>
+              <td class="small">{{ c.shelf|default:"—" }}</td>
+              <td class="small">{{ c.get_condition_display }}</td>
+              <td><span class="status-pill {% if c.status == 'AVAILABLE' %}pill-success{% elif c.status == 'LOANED' %}pill-info{% elif c.status == 'RESERVED' %}pill-warning{% else %}pill-neutral{% endif %}">{{ c.get_status_display }}</span></td>
+              <td class="small">{{ library_settings.currency_symbol|default:"$" }}{{ c.price }}</td>
+              <td class="text-end">
+                {% if c.status != 'LOANED' %}
+                <form method="post" action="{% url 'catalog:copy_delete' c.pk %}" class="d-inline" data-confirm="Remove copy {{ c.accession_number }}?">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No copies registered yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

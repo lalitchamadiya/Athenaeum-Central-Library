@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}My Reading List{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">My Reading List</h1>
+    <p class="page-subtitle">Books you've saved for future reading.</p>
+  </div>
+  <a href="{% url 'catalog:book_list' %}" class="btn btn-brand btn-sm"><i class="bi bi-search me-1"></i> Explore More</a>
+</div>
+
+<div class="row g-4">
+  {% for item in items %}
+  <div class="col-6 col-md-4 col-lg-3">
+    <div class="book-card">
+      <a href="{% url 'catalog:book_detail' item.book.slug %}" class="book-cover-wrap d-block">
+        {% if item.book.cover_image %}<img src="{{ item.book.cover_image.url }}" alt="{{ item.book.title }}">
+        {% else %}<div class="book-cover-fallback" style="background:{{ item.book.category.color|default:'#1B4332' }};"><div class="font-serif fw-bold fs-5">{{ item.book.title }}</div></div>{% endif %}
+      </a>
+      <div class="book-card-body">
+        <a href="{% url 'catalog:book_detail' item.book.slug %}" class="book-card-title text-dark mb-1">{{ item.book.title }}</a>
+        <div class="small text-muted text-truncate mb-2">{{ item.book.authors_display }}</div>
+        <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+          <span class="small {% if item.book.is_available %}text-success{% else %}text-warning{% endif %} fw-medium">
+            {% if item.book.is_available %}Available{% else %}On Loan{% endif %}
+          </span>
+          <form method="post" action="{% url 'catalog:wishlist_toggle' item.book.slug %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'catalog:wishlist' %}">
+            <button type="submit" class="btn btn-sm btn-link text-danger p-0">Remove</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="surface-card empty-state">
+      <i class="bi bi-bookmark-heart"></i>
+      <h5>Your reading list is empty</h5>
+      <p class="small mb-3">Save books while browsing the catalog to keep track of what to read next.</p>
+      <a href="{% url 'catalog:book_list' %}" class="btn btn-sm btn-brand">Browse Catalog</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

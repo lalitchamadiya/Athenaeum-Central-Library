@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Categories, Authors &amp; Shelves{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Catalog Taxonomy</h1>
+    <p class="page-subtitle">Manage subjects, authors, publishers, and physical shelf locations.</p>
+  </div>
+</div>
+
+<ul class="nav nav-pills mb-4 gap-2">
+  <li class="nav-item"><a class="nav-link {% if tab == 'categories' %}active{% else %}bg-white border text-dark{% endif %}" {% if tab == 'categories' %}style="background:var(--brand-800);"{% endif %} href="?tab=categories">Categories ({{ categories|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'authors' %}active{% else %}bg-white border text-dark{% endif %}" {% if tab == 'authors' %}style="background:var(--brand-800);"{% endif %} href="?tab=authors">Authors ({{ authors|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'publishers' %}active{% else %}bg-white border text-dark{% endif %}" {% if tab == 'publishers' %}style="background:var(--brand-800);"{% endif %} href="?tab=publishers">Publishers ({{ publishers|length }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'shelves' %}active{% else %}bg-white border text-dark{% endif %}" {% if tab == 'shelves' %}style="background:var(--brand-800);"{% endif %} href="?tab=shelves">Shelf Locations ({{ shelves|length }})</a></li>
+</ul>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="surface-card">
+      <div class="card-header">
+        {% if tab == 'categories' %}Add Category{% elif tab == 'authors' %}Add Author{% elif tab == 'publishers' %}Add Publisher{% else %}Add Shelf Location{% endif %}
+      </div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          {% if tab == 'categories' %}
+            <input type="hidden" name="action" value="add_category">
+            {% for f in cat_form %}<div class="mb-3"><label class="form-label">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+          {% elif tab == 'authors' %}
+            <input type="hidden" name="action" value="add_author">
+            {% for f in author_form %}<div class="mb-3"><label class="form-label">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+          {% elif tab == 'publishers' %}
+            <input type="hidden" name="action" value="add_publisher">
+            {% for f in pub_form %}<div class="mb-3"><label class="form-label">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+          {% else %}
+            <input type="hidden" name="action" value="add_shelf">
+            {% for f in shelf_form %}<div class="mb-3"><label class="form-label">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+          {% endif %}
+          <button type="submit" class="btn btn-brand w-100">Save</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="table-responsive">
+        <table class="table table-modern">
+          {% if tab == 'categories' %}
+          <thead><tr><th>Name</th><th>Slug</th><th>Books</th><th></th></tr></thead>
+          <tbody>
+            {% for item in categories %}
+            <tr>
+              <td><span class="d-inline-block rounded-circle me-2" style="width:10px;height:10px;background:{{ item.color }};"></span><span class="fw-semibold">{{ item.name }}</span></td>
+              <td class="small text-muted">{{ item.slug }}</td>
+              <td class="small">{{ item.book_count }}</td>
+              <td class="text-end">
+                <form method="post" data-confirm="Delete category {{ item.name }}?">{% csrf_token %}<input type="hidden" name="action" value="delete_item"><input type="hidden" name="model_type" value="category"><input type="hidden" name="item_id" value="{{ item.pk }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% elif tab == 'authors' %}
+          <thead><tr><th>Author</th><th>Nationality</th><th>Books</th><th></th></tr></thead>
+          <tbody>
+            {% for item in authors %}
+            <tr>
+              <td class="fw-semibold">{{ item.name }}</td>
+              <td class="small text-muted">{{ item.nationality|default:"—" }}</td>
+              <td class="small">{{ item.book_count }}</td>
+              <td class="text-end">
+                <form method="post" data-confirm="Delete author {{ item.name }}?">{% csrf_token %}<input type="hidden" name="action" value="delete_item"><input type="hidden" name="model_type" value="author"><input type="hidden" name="item_id" value="{{ item.pk }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% elif tab == 'publishers' %}
+          <thead><tr><th>Publisher</th><th>Country</th><th>Books</th><th></th></tr></thead>
+          <tbody>
+            {% for item in publishers %}
+            <tr>
+              <td class="fw-semibold">{{ item.name }}</td>
+              <td class="small text-muted">{{ item.country|default:"—" }}</td>
+              <td class="small">{{ item.book_count }}</td>
+              <td class="text-end">
+                <form method="post" data-confirm="Delete publisher {{ item.name }}?">{% csrf_token %}<input type="hidden" name="action" value="delete_item"><input type="hidden" name="model_type" value="publisher"><input type="hidden" name="item_id" value="{{ item.pk }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% else %}
+          <thead><tr><th>Code</th><th>Floor</th><th>Aisle / Section</th><th>Copies</th><th></th></tr></thead>
+          <tbody>
+            {% for item in shelves %}
+            <tr>
+              <td class="font-monospace fw-semibold">{{ item.code }}</td>
+              <td class="small">{{ item.floor }}</td>
+              <td class="small">{{ item.aisle }} — {{ item.section }}</td>
+              <td class="small">{{ item.copy_count }}</td>
+              <td class="text-end">
+                <form method="post" data-confirm="Delete shelf {{ item.code }}?">{% csrf_token %}<input type="hidden" name="action" value="delete_item"><input type="hidden" name="model_type" value="shelf"><input type="hidden" name="item_id" value="{{ item.pk }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% endif %}
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

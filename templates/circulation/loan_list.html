@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{% if user.is_library_staff %}Circulation &amp; Loans{% else %}My Loans{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if user.is_library_staff %}Circulation &amp; Loans{% else %}My Borrowed Books{% endif %}</h1>
+    <p class="page-subtitle">{{ counts.active }} active loan{{ counts.active|pluralize }} • {{ counts.overdue }} overdue</p>
+  </div>
+  {% if user.is_library_staff %}
+  <a href="{% url 'circulation:loan_issue' %}" class="btn btn-brand"><i class="bi bi-journal-arrow-up me-1"></i> Issue Book</a>
+  {% endif %}
+</div>
+
+<div class="surface-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label">Search</label>
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Book title, accession #, member name or ID...">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Loans</option>
+        <option value="ACTIVE" {% if status == 'ACTIVE' %}selected{% endif %}>Active (Issued &amp; Overdue)</option>
+        <option value="ISSUED" {% if status == 'ISSUED' %}selected{% endif %}>Issued</option>
+        <option value="OVERDUE" {% if status == 'OVERDUE' %}selected{% endif %}>Overdue</option>
+        <option value="RETURNED" {% if status == 'RETURNED' %}selected{% endif %}>Returned</option>
+        <option value="LOST" {% if status == 'LOST' %}selected{% endif %}>Lost</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-brand flex-grow-1">Filter</button>
+      <a href="{% url 'circulation:loan_list' %}" class="btn btn-sm btn-light border">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="surface-card">
+  <div class="table-responsive">
+    <table class="table table-modern">
+      <thead>
+        <tr>
+          <th>Book / Copy</th>
+          {% if user.is_library_staff %}<th>Member</th>{% endif %}
+          <th>Issued</th>
+          <th>Due Date</th>
+          <th>Returned</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for loan in page_obj %}
+        <tr>
+          <td>
+            <a href="{% url 'catalog:book_detail' loan.copy.book.slug %}" class="fw-semibold text-dark">{{ loan.copy.book.title|truncatechars:38 }}</a>
+            <div class="small text-muted font-monospace">{{ loan.copy.accession_number }} • Renewed {{ loan.renewals_count }}×</div>
+          </td>
+          {% if user.is_library_staff %}
+          <td>
+            <a href="{% url 'accounts:member_detail' loan.member.pk %}" class="text-dark fw-medium">{{ loan.member.display_name }}</a>
+            <div class="small text-muted">{{ loan.member.member_id }}</div>
+          </td>
+          {% endif %}
+          <td class="small">{{ loan.issued_at|date:"M d, Y" }}</td>
+          <td class="small {% if loan.is_overdue %}text-danger fw-semibold{% endif %}">{{ loan.due_date|date:"M d, Y" }}</td>
+          <td class="small text-muted">{{ loan.returned_at|date:"M d, Y"|default:"—" }}</td>
+          <td>
+            {% if loan.status == 'RETURNED' %}<span class="status-pill pill-neutral">Returned</span>
+            {% elif loan.status == 'LOST' %}<span class="status-pill pill-danger">Lost</span>
+            {% elif loan.is_overdue %}<span class="status-pill pill-danger">{{ loan.days_overdue }}d Overdue</span>
+            {% else %}<span class="status-pill pill-info">Issued</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if loan.can_renew %}
+            <form method="post" action="{% url 'circulation:loan_renew' loan.pk %}" class="d-inline">
+              {% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-secondary">Renew</button>
+            </form>
+            {% endif %}
+            {% if user.is_library_staff and loan.status != 'RETURNED' and loan.status != 'LOST' %}
+            <a href="{% url 'circulation:loan_return' loan.pk %}" class="btn btn-sm btn-soft">Return</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No loans found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/pagination.html" %}
+{% endblock %}

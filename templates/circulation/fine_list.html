@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Fines &amp; Fees{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Fines &amp; Payments</h1>
+    <p class="page-subtitle">Track overdue charges, replacement fees, payments, and printable PDF receipts.</p>
+  </div>
+  {% if user.is_library_staff %}
+  <button class="btn btn-brand btn-sm" data-bs-toggle="modal" data-bs-target="#manualFineModal">
+    <i class="bi bi-plus-lg me-1"></i> Assess Manual Fine
+  </button>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="kpi-card">
+      <div class="kpi-label">Outstanding Balance</div>
+      <div class="kpi-value {% if outstanding %}text-danger{% endif %}">{{ library_settings.currency_symbol|default:"$" }}{{ outstanding|floatformat:2 }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Collected</div>
+      <div class="kpi-value text-success">{{ library_settings.currency_symbol|default:"$" }}{{ collected|floatformat:2 }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="kpi-card d-flex align-items-end">
+      <form method="get" class="d-flex gap-2 w-100">
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="UNPAID" {% if status == 'UNPAID' %}selected{% endif %}>Unpaid</option>
+          <option value="PAID" {% if status == 'PAID' %}selected{% endif %}>Paid</option>
+          <option value="WAIVED" {% if status == 'WAIVED' %}selected{% endif %}>Waived</option>
+        </select>
+        <button class="btn btn-sm btn-brand">Filter</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="surface-card">
+  <div class="table-responsive">
+    <table class="table table-modern">
+      <thead>
+        <tr>
+          <th>Receipt / ID</th>
+          {% if user.is_library_staff %}<th>Member</th>{% endif %}
+          <th>Reason &amp; Description</th>
+          <th>Amount</th>
+          <th>Balance</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in page_obj %}
+        <tr>
+          <td class="font-monospace small">{% if f.receipt_number %}{{ f.receipt_number }}{% else %}#{{ f.pk }}{% endif %}</td>
+          {% if user.is_library_staff %}
+          <td>
+            <div class="fw-medium small">{{ f.member.display_name }}</div>
+            <div class="small text-muted">{{ f.member.member_id }}</div>
+          </td>
+          {% endif %}
+          <td>
+            <div class="fw-medium small">{{ f.get_reason_display }}</div>
+            <div class="small text-muted">{{ f.description|truncatechars:50 }}</div>
+          </td>
+          <td class="small">{{ library_settings.currency_symbol|default:"$" }}{{ f.amount|floatformat:2 }}</td>
+          <td class="small fw-semibold {% if f.balance > 0 %}text-danger{% endif %}">{{ library_settings.currency_symbol|default:"$" }}{{ f.balance|floatformat:2 }}</td>
+          <td>
+            {% if f.status == 'PAID' %}<span class="status-pill pill-success">Paid</span>
+            {% elif f.status == 'WAIVED' %}<span class="status-pill pill-neutral">Waived</span>
+            {% else %}<span class="status-pill pill-danger">Unpaid</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'circulation:fine_receipt' f.pk %}" target="_blank" class="btn btn-sm btn-light border" title="PDF Receipt"><i class="bi bi-file-earmark-pdf text-danger"></i></a>
+            {% if user.is_library_staff and f.status == 'UNPAID' %}
+            <a href="{% url 'circulation:fine_pay' f.pk %}" class="btn btn-sm btn-soft">Collect</a>
+            <form method="post" action="{% url 'circulation:fine_waive' f.pk %}" class="d-inline" data-confirm="Waive this fine?">
+              {% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-secondary">Waive</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No fines recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/pagination.html" %}
+
+{% if user.is_library_staff and manual_form %}
+<div class="modal fade" id="manualFineModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{% url 'circulation:fine_create' %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title font-serif">Assess Manual Fine</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          {% for field in manual_form %}
+          <div class="mb-3"><label class="form-label">{{ field.label }}</label>{{ field }}</div>
+          {% endfor %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand">Create Fine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

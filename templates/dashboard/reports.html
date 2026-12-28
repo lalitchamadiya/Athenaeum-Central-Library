@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Exports{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Reports &amp; Exports</h1>
+    <p class="page-subtitle">Generate operational reports and download in CSV, Excel, or PDF format.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="?type={{ report_type }}&start={{ start_date }}&end={{ end_date }}&export=csv" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-filetype-csv me-1"></i> Export CSV
+    </a>
+    <a href="?type={{ report_type }}&start={{ start_date }}&end={{ end_date }}&export=xlsx" class="btn btn-soft btn-sm">
+      <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+    </a>
+    <a href="?type={{ report_type }}&start={{ start_date }}&end={{ end_date }}&export=pdf" class="btn btn-brand btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+    </a>
+  </div>
+</div>
+
+<div class="surface-card p-3 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label">Report Type</label>
+      <select name="type" class="form-select">
+        <option value="circulation" {% if report_type == 'circulation' %}selected{% endif %}>Circulation &amp; Loans</option>
+        <option value="overdue_fines" {% if report_type == 'overdue_fines' %}selected{% endif %}>Fines &amp; Payments</option>
+        <option value="inventory" {% if report_type == 'inventory' %}selected{% endif %}>Catalog Inventory</option>
+        <option value="members" {% if report_type == 'members' %}selected{% endif %}>Members Directory</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">From Date</label>
+      <input type="date" name="start" value="{{ start_date }}" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">To Date</label>
+      <input type="date" name="end" value="{{ end_date }}" class="form-control">
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-brand w-100">Apply Filter</button>
+    </div>
+  </form>
+</div>
+
+<div class="surface-card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>{{ title }}</span>
+    <span class="badge bg-light text-dark border">{{ total_rows }} record{{ total_rows|pluralize }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-modern">
+      <thead>
+        <tr>
+          {% for h in headers %}<th>{{ h }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% for cell in row %}<td class="small">{{ cell }}</td>{% endfor %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ headers|length }}" class="text-center text-muted py-4">No records match the selected filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

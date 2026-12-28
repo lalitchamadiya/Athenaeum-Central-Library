@@ -1,0 +1,10 @@
+{% extends "base_public.html" %}
+{% block title %}Page Not Found (404){% endblock %}
+{% block content %}
+<div class="container py-5 text-center" style="max-width:520px;">
+  <div class="display-1 font-serif fw-bold" style="color:var(--brand-800);">404</div>
+  <h2 class="h4 fw-bold mb-2">Volume Not Found</h2>
+  <p class="text-muted mb-4">The page or record you requested isn't on our shelves. Try searching the catalog instead.</p>
+  <a href="{% url 'catalog:book_list' %}" class="btn btn-brand px-4">Explore Catalog</a>
+</div>
+{% endblock %}

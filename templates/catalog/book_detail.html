@@ -1,0 +1,193 @@
+{% extends user.is_authenticated|yesno:"base.html,base_public.html" %}
+{% block title %}{{ book.title }} — Catalog{% endblock %}
+
+{% block content %}
+<div class="{% if not user.is_authenticated %}container py-4{% endif %}">
+  <div class="mb-3">
+    <a href="{% url 'catalog:book_list' %}" class="small text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Catalog</a>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: Cover & QR -->
+    <div class="col-md-4 col-lg-3">
+      <div class="surface-card overflow-hidden mb-3">
+        <div class="book-cover-wrap">
+          {% if book.cover_image %}
+          <img src="{{ book.cover_image.url }}" alt="{{ book.title }}">
+          {% else %}
+          <div class="book-cover-fallback" style="background:{{ book.category.color|default:'#1B4332' }};">
+            <span class="small opacity-75">{{ book.category.name|default:"Collection" }}</span>
+            <div>
+              <div class="font-serif fw-bold fs-4">{{ book.title }}</div>
+              <div class="small opacity-75 mt-2">{{ book.authors_display }}</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="surface-card p-3 text-center">
+        <img src="{{ qr_uri }}" alt="Book QR Code" style="width:120px;height:120px;">
+        <div class="small text-muted mt-1 font-monospace">{{ book.isbn }}</div>
+        {% if book.call_number %}<div class="small fw-semibold">Call: {{ book.call_number }}</div>{% endif %}
+      </div>
+    </div>
+
+    <!-- Right: Details -->
+    <div class="col-md-8 col-lg-9">
+      <div class="surface-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if book.category %}
+            <span class="badge rounded-pill" style="background:{{ book.category.color }}18;color:{{ book.category.color }};">{{ book.category.name }}</span>
+            {% endif %}
+            {% if book.is_available %}
+            <span class="status-pill pill-success">{{ book.available_copies_count }} of {{ book.total_copies_count }} Available</span>
+            {% else %}
+            <span class="status-pill pill-warning">All Copies Checked Out</span>
+            {% endif %}
+          </div>
+          {% if book.average_rating %}
+          <div class="text-warning fw-semibold small"><i class="bi bi-star-fill"></i> {{ book.average_rating }} / 5 ({{ reviews|length }})</div>
+          {% endif %}
+        </div>
+
+        <h1 class="font-serif fw-bold mb-1" style="font-size:2rem;">{{ book.title }}</h1>
+        {% if book.subtitle %}<p class="text-secondary fs-6 mb-2">{{ book.subtitle }}</p>{% endif %}
+        <div class="text-muted mb-3">by <span class="fw-semibold text-dark">{{ book.authors_display }}</span></div>
+
+        {% if book.description %}
+        <p class="mb-4" style="color:var(--text-secondary);">{{ book.description }}</p>
+        {% endif %}
+
+        <!-- Actions -->
+        <div class="d-flex flex-wrap gap-2 pb-4 border-bottom">
+          {% if user.is_authenticated %}
+            {% if user.is_library_staff %}
+              <a href="{% url 'circulation:loan_issue' %}?book={{ book.pk }}" class="btn btn-brand"><i class="bi bi-journal-arrow-up me-1"></i> Issue Copy</a>
+              <a href="{% url 'catalog:copy_manage' book.slug %}" class="btn btn-soft"><i class="bi bi-layers me-1"></i> Manage Copies</a>
+              <a href="{% url 'catalog:book_edit' book.slug %}" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1"></i> Edit</a>
+              <form method="post" action="{% url 'catalog:book_delete' book.slug %}" class="d-inline" data-confirm="Permanently delete this book and its copies?">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            {% endif %}
+
+            {% if user_active_loan %}
+              <span class="btn btn-light border disabled"><i class="bi bi-check2-circle text-success me-1"></i> Currently Borrowed (Due {{ user_active_loan.due_date|date:"M d" }})</span>
+            {% elif user_reservation %}
+              <span class="btn btn-light border disabled"><i class="bi bi-clock-history text-warning me-1"></i> {{ user_reservation.get_status_display }}{% if user_reservation.queue_position %} (#{{ user_reservation.queue_position }}){% endif %}</span>
+            {% elif not book.is_available %}
+              <form method="post" action="{% url 'circulation:reservation_create' book.slug %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-warning fw-semibold"><i class="bi bi-bookmark-plus me-1"></i> Place Hold ({{ pending_reservations_count }} waiting)</button>
+              </form>
+            {% elif not user.is_library_staff %}
+              <form method="post" action="{% url 'circulation:reservation_create' book.slug %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-brand"><i class="bi bi-bookmark-check me-1"></i> Reserve Copy for Pickup</button>
+              </form>
+            {% endif %}
+
+            <form method="post" action="{% url 'catalog:wishlist_toggle' book.slug %}">
+              {% csrf_token %}
+              <button type="submit" class="btn {% if in_wishlist %}btn-danger{% else %}btn-outline-secondary{% endif %}">
+                <i class="bi {% if in_wishlist %}bi-bookmark-heart-fill{% else %}bi-bookmark-heart{% endif %} me-1"></i>
+                {% if in_wishlist %}Saved{% else %}Save{% endif %}
+              </button>
+            </form>
+          {% else %}
+            <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn btn-brand">Sign in to Reserve</a>
+          {% endif %}
+        </div>
+
+        <!-- Metadata Grid -->
+        <div class="row g-3 pt-3 small">
+          <div class="col-6 col-sm-3"><div class="text-muted">ISBN-13</div><div class="fw-semibold font-monospace">{{ book.isbn }}</div></div>
+          <div class="col-6 col-sm-3"><div class="text-muted">Publisher</div><div class="fw-semibold">{{ book.publisher.name|default:"—" }}</div></div>
+          <div class="col-6 col-sm-3"><div class="text-muted">Year / Edition</div><div class="fw-semibold">{{ book.publication_year|default:"—" }} • {{ book.edition }}</div></div>
+          <div class="col-6 col-sm-3"><div class="text-muted">Language / Pages</div><div class="fw-semibold">{{ book.language }}{% if book.pages %} • {{ book.pages }}p{% endif %}</div></div>
+        </div>
+        {% if book.tag_list %}
+        <div class="mt-3 d-flex flex-wrap gap-1">
+          {% for tag in book.tag_list %}<span class="badge bg-light text-secondary border">#{{ tag }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Physical Copies -->
+      <div class="surface-card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>Physical Copies &amp; Locations</span>
+          {% if user.is_authenticated and user.is_library_staff %}
+          <a href="{% url 'catalog:copy_manage' book.slug %}" class="small fw-semibold">+ Add / Edit Copies</a>
+          {% endif %}
+        </div>
+        <div class="table-responsive">
+          <table class="table table-modern">
+            <thead><tr><th>Accession #</th><th>Shelf Location</th><th>Condition</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for c in copies %}
+              <tr>
+                <td class="font-monospace fw-medium small">{{ c.accession_number }}</td>
+                <td class="small">{{ c.shelf|default:"Unassigned" }}</td>
+                <td class="small">{{ c.get_condition_display }}</td>
+                <td>
+                  {% if c.status == 'AVAILABLE' %}<span class="status-pill pill-success">Available</span>
+                  {% elif c.status == 'LOANED' %}<span class="status-pill pill-info">Loaned</span>
+                  {% elif c.status == 'RESERVED' %}<span class="status-pill pill-warning">Reserved</span>
+                  {% else %}<span class="status-pill pill-neutral">{{ c.get_status_display }}</span>{% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3 small">No physical copies registered yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Reviews -->
+      <div class="surface-card">
+        <div class="card-header">Reader Reviews ({{ reviews|length }})</div>
+        <div class="card-body">
+          {% if user.is_authenticated %}
+          <form method="post" action="{% url 'catalog:review_submit' book.slug %}" class="mb-4 pb-4 border-bottom">
+            {% csrf_token %}
+            <div class="row g-2 align-items-end">
+              <div class="col-md-3">
+                <label class="form-label">Your Rating</label>
+                {{ review_form.rating }}
+              </div>
+              <div class="col-md-7">
+                <label class="form-label">Comment</label>
+                {{ review_form.comment }}
+              </div>
+              <div class="col-md-2">
+                <button type="submit" class="btn btn-brand w-100">Post</button>
+              </div>
+            </div>
+          </form>
+          {% endif %}
+
+          {% for r in reviews %}
+          <div class="d-flex gap-3 {% if not forloop.last %}mb-3 pb-3 border-bottom{% endif %}">
+            <div class="avatar-circle">{{ r.user.initials }}</div>
+            <div class="flex-grow-1">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">{{ r.user.display_name }}</span>
+                <span class="small text-muted">{{ r.created_at|date:"M d, Y" }}</span>
+              </div>
+              <div class="text-warning small mb-1">{% for i in "12345" %}{% if forloop.counter <= r.rating %}<i class="bi bi-star-fill"></i>{% else %}<i class="bi bi-star"></i>{% endif %}{% endfor %}</div>
+              {% if r.comment %}<p class="small text-secondary mb-0">{{ r.comment }}</p>{% endif %}
+            </div>
+          </div>
+          {% empty %}
+          <div class="text-center text-muted small py-3">Be the first reader to review this title.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends user.is_authenticated|yesno:"base.html,base_public.html" %}
+{% block title %}Library Catalog{% endblock %}
+
+{% block content %}
+<div class="{% if not user.is_authenticated %}container py-4{% endif %}">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Library Catalog</h1>
+      <p class="page-subtitle">Showing {{ page_obj.paginator.count }} title{{ page_obj.paginator.count|pluralize }} across our collection.</p>
+    </div>
+    {% if user.is_authenticated and user.is_library_staff %}
+    <div class="d-flex gap-2">
+      <a href="{% url 'catalog:taxonomy_manage' %}" class="btn btn-soft btn-sm"><i class="bi bi-tags me-1"></i> Subjects &amp; Shelves</a>
+      <a href="{% url 'catalog:book_create' %}" class="btn btn-brand btn-sm"><i class="bi bi-plus-lg me-1"></i> Add Book</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Filters -->
+  <div class="surface-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label">Search</label>
+        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Title, author, ISBN, tag...">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Subject</label>
+        <select name="category" class="form-select form-select-sm">
+          <option value="">All Subjects</option>
+          {% for c in categories %}
+          <option value="{{ c.slug }}" {% if selected_category == c.slug %}selected{% endif %}>{{ c.name }} ({{ c.book_count }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Availability</label>
+        <select name="availability" class="form-select form-select-sm">
+          <option value="">Any</option>
+          <option value="available" {% if selected_availability == 'available' %}selected{% endif %}>Available Now</option>
+          <option value="unavailable" {% if selected_availability == 'unavailable' %}selected{% endif %}>Checked Out</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Sort By</label>
+        <select name="sort" class="form-select form-select-sm">
+          <option value="newest" {% if selected_sort == 'newest' %}selected{% endif %}>Newest Added</option>
+          <option value="title" {% if selected_sort == 'title' %}selected{% endif %}>Title (A–Z)</option>
+          <option value="year" {% if selected_sort == 'year' %}selected{% endif %}>Publication Year</option>
+          <option value="popular" {% if selected_sort == 'popular' %}selected{% endif %}>Most Borrowed</option>
+          <option value="rating" {% if selected_sort == 'rating' %}selected{% endif %}>Highest Rated</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-sm btn-brand flex-grow-1">Apply</button>
+        <a href="{% url 'catalog:book_list' %}" class="btn btn-sm btn-light border" title="Reset"><i class="bi bi-x-lg"></i></a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Grid -->
+  <div class="row g-4">
+    {% for book in page_obj %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <div class="book-card">
+        <a href="{% url 'catalog:book_detail' book.slug %}" class="book-cover-wrap d-block">
+          {% if book.cover_image %}
+          <img src="{{ book.cover_image.url }}" alt="{{ book.title }}">
+          {% else %}
+          <div class="book-cover-fallback" style="background:{{ book.category.color|default:'#1B4332' }};">
+            <span class="small opacity-75">{{ book.category.name|default:"Collection" }}</span>
+            <div>
+              <div class="font-serif fw-bold fs-5 lh-sm">{{ book.title }}</div>
+              <div class="small opacity-75 mt-1">{{ book.authors_display }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if book.avail_copies > 0 %}
+          <span class="book-avail-badge bg-success text-white">{{ book.avail_copies }} Available</span>
+          {% else %}
+          <span class="book-avail-badge bg-warning text-dark">Hold Queue</span>
+          {% endif %}
+        </a>
+        <div class="book-card-body">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="text-muted text-truncate" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;">{{ book.category.name|default:"General" }}</span>
+            {% if book.avg_rating %}
+            <span class="small text-warning fw-semibold"><i class="bi bi-star-fill"></i> {{ book.avg_rating|floatformat:1 }}</span>
+            {% endif %}
+          </div>
+          <a href="{% url 'catalog:book_detail' book.slug %}" class="book-card-title text-dark mb-1">{{ book.title }}</a>
+          <div class="small text-secondary text-truncate mb-2">{{ book.authors_display }}</div>
+          <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+            <span class="small text-muted">{{ book.publication_year|default:"—" }} • {{ book.avail_copies }}/{{ book.total_copies }}</span>
+            {% if user.is_authenticated %}
+            <form method="post" action="{% url 'catalog:wishlist_toggle' book.slug %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="btn btn-sm btn-link p-0 text-decoration-none" title="Toggle reading list">
+                <i class="bi {% if book.pk in wishlist_ids %}bi-bookmark-heart-fill text-danger{% else %}bi-bookmark-heart text-muted{% endif %} fs-5"></i>
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+      <div class="surface-card empty-state">
+        <i class="bi bi-journal-x"></i>
+        <h5>No books found</h5>
+        <p class="small mb-3">Try clearing your search or switching subject filters.</p>
+        <a href="{% url 'catalog:book_list' %}" class="btn btn-sm btn-brand">Reset Catalog</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% include "partials/pagination.html" %}
+</div>
+{% endblock %}

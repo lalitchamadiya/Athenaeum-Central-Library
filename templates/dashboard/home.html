@@ -1,0 +1,166 @@
+{% extends "base_public.html" %}
+{% block title %}{{ library_settings.library_name|default:"Athenaeum Central Library" }} — Modern Library Management{% endblock %}
+
+{% block content %}
+<section class="hero-section">
+  <div class="container hero-content">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <span class="badge rounded-pill mb-3 px-3 py-2" style="background:rgba(255,255,255,0.12);color:#D1FAE5;font-weight:600;letter-spacing:.04em;">
+          <i class="bi bi-stars me-1"></i> Digital Catalog &amp; Circulation Portal
+        </span>
+        <h1 class="hero-title mb-3">A calm, modern home for every book &amp; reader.</h1>
+        <p class="lead mb-4" style="color:#DCE7E1;max-width:560px;">
+          Search our curated collection, reserve titles in real time, track your loans, and manage your digital library card effortlessly.
+        </p>
+
+        <form action="{% url 'catalog:book_list' %}" method="get" class="hero-search-box mb-4">
+          <input type="search" name="q" class="form-control form-control-lg" placeholder="Search by title, author, ISBN, or topic...">
+          <button type="submit" class="btn btn-brand px-4 rounded-3 fw-semibold">
+            <i class="bi bi-search me-1"></i> Search
+          </button>
+        </form>
+
+        <div class="d-flex flex-wrap gap-4 mt-4 pt-2">
+          <div class="hero-stat">
+            <div class="fs-3 fw-bold lh-1">{{ stats.books }}</div>
+            <div class="small" style="color:#B7D4C6;">Catalog Titles</div>
+          </div>
+          <div class="hero-stat">
+            <div class="fs-3 fw-bold lh-1">{{ stats.copies }}</div>
+            <div class="small" style="color:#B7D4C6;">Physical Copies</div>
+          </div>
+          <div class="hero-stat">
+            <div class="fs-3 fw-bold lh-1">{{ stats.authors }}</div>
+            <div class="small" style="color:#B7D4C6;">Authors</div>
+          </div>
+          <div class="hero-stat">
+            <div class="fs-3 fw-bold lh-1">{{ stats.members }}</div>
+            <div class="small" style="color:#B7D4C6;">Active Members</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5 d-none d-lg-block">
+        <div class="p-4 rounded-4" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(8px);">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="small fw-semibold text-uppercase" style="letter-spacing:.08em;color:#B7D4C6;">Curated Picks</span>
+            <a href="{% url 'catalog:book_list' %}" class="small text-white text-decoration-underline">View all</a>
+          </div>
+          <div class="row g-3">
+            {% for book in featured_books|slice:":4" %}
+            <div class="col-6">
+              <a href="{% url 'catalog:book_detail' book.slug %}" class="d-block rounded-3 overflow-hidden shadow" style="aspect-ratio:2/3;">
+                {% if book.cover_image %}
+                <img src="{{ book.cover_image.url }}" alt="{{ book.title }}" class="w-100 h-100" style="object-fit:cover;">
+                {% else %}
+                <div class="book-cover-fallback p-3" style="background:{{ book.category.color|default:'#2D6A4F' }};">
+                  <span class="small opacity-75">{{ book.category.name|default:"Collection" }}</span>
+                  <div class="font-serif fw-bold" style="font-size:15px;">{{ book.title }}</div>
+                </div>
+                {% endif %}
+              </a>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Categories -->
+<section class="container py-5">
+  <div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+      <h2 class="font-serif fw-semibold mb-1" style="font-size:1.8rem;">Browse by Subject</h2>
+      <p class="text-muted mb-0">Explore curated disciplines across our stacks.</p>
+    </div>
+    <a href="{% url 'catalog:book_list' %}" class="btn btn-sm btn-soft">All Subjects <i class="bi bi-arrow-right ms-1"></i></a>
+  </div>
+  <div class="row g-3">
+    {% for cat in categories %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <a href="{% url 'catalog:book_list' %}?category={{ cat.slug }}" class="surface-card p-3 d-flex align-items-center gap-3 h-100 text-dark" style="transition:transform .15s;">
+        <div class="kpi-icon flex-shrink-0" style="background:{{ cat.color }}18;color:{{ cat.color }};">
+          <i class="bi {{ cat.icon|default:'bi-book' }}"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="fw-semibold text-truncate">{{ cat.name }}</div>
+          <div class="text-muted small">{{ cat.book_count }} title{{ cat.book_count|pluralize }}</div>
+        </div>
+      </a>
+    </div>
+    {% empty %}
+    <div class="col-12"><div class="surface-card empty-state">No categories added yet.</div></div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- New Arrivals -->
+<section class="container pb-5">
+  <div class="d-flex justify-content-between align-items-end mb-4">
+    <div>
+      <h2 class="font-serif fw-semibold mb-1" style="font-size:1.8rem;">Recent Arrivals</h2>
+      <p class="text-muted mb-0">Freshly cataloged volumes ready for borrowing.</p>
+    </div>
+    <a href="{% url 'catalog:book_list' %}?sort=newest" class="btn btn-sm btn-soft">View Catalog <i class="bi bi-arrow-right ms-1"></i></a>
+  </div>
+  <div class="row g-4">
+    {% for book in new_arrivals %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <a href="{% url 'catalog:book_detail' book.slug %}" class="book-card text-dark">
+        <div class="book-cover-wrap">
+          {% if book.cover_image %}
+          <img src="{{ book.cover_image.url }}" alt="{{ book.title }}">
+          {% else %}
+          <div class="book-cover-fallback" style="background:{{ book.category.color|default:'#1B4332' }};">
+            <span class="small opacity-75">{{ book.category.name|default:"Library" }}</span>
+            <div>
+              <div class="font-serif fw-bold fs-5 lh-sm">{{ book.title }}</div>
+              <div class="small opacity-75 mt-1">{{ book.authors_display }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if book.is_available %}
+          <span class="book-avail-badge bg-success text-white">Available</span>
+          {% else %}
+          <span class="book-avail-badge bg-warning text-dark">On Loan</span>
+          {% endif %}
+        </div>
+        <div class="book-card-body">
+          <div class="text-muted mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;">{{ book.category.name|default:"General" }}</div>
+          <div class="book-card-title mb-1">{{ book.title }}</div>
+          <div class="text-secondary small text-truncate mb-2">{{ book.authors_display }}</div>
+          <div class="mt-auto d-flex justify-content-between align-items-center pt-2 border-top small text-muted">
+            <span>{{ book.publication_year|default:"—" }}</span>
+            <span>{{ book.available_copies_count }}/{{ book.total_copies_count }} free</span>
+          </div>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="container pb-4">
+  <div class="rounded-4 p-4 p-md-5 text-white d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-4"
+       style="background:linear-gradient(125deg, #112A20, #2D6A4F);">
+    <div>
+      <h3 class="font-serif fw-semibold mb-2">Ready to start borrowing?</h3>
+      <p class="mb-0" style="color:#D8E9E0;max-width:540px;">
+        Create your free member account to receive an instant QR library card, reserve books online, and track due dates effortlessly.
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-shrink-0">
+      {% if user.is_authenticated %}
+        <a href="{% url 'dashboard:index' %}" class="btn btn-light fw-semibold px-4">Go to Dashboard</a>
+      {% else %}
+        <a href="{% url 'accounts:register' %}" class="btn btn-light fw-semibold px-4">Register Now</a>
+        <a href="{% url 'accounts:login' %}" class="btn btn-outline-light fw-semibold px-4">Sign In</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

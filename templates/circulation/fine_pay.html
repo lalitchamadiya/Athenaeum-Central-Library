@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Collect Fine Payment{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Record Payment</h1>
+    <p class="page-subtitle">Fine #{{ fine.pk }} for {{ fine.member.display_name }} ({{ fine.member.member_id }})</p>
+  </div>
+</div>
+
+<div class="surface-card p-4" style="max-width:540px;">
+  <div class="mb-3 p-3 rounded-3 bg-light border small d-flex justify-content-between">
+    <span><strong>{{ fine.get_reason_display }}</strong><br><span class="text-muted">{{ fine.description }}</span></span>
+    <span class="text-end">Due<br><strong class="text-danger fs-5">{{ library_settings.currency_symbol|default:"$" }}{{ fine.balance|floatformat:2 }}</strong></span>
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="mb-3">
+      <label class="form-label">{{ field.label }}</label>
+      {{ field }}
+      {% for err in field.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="d-flex justify-content-end gap-2 mt-4">
+      <a href="{% url 'circulation:fine_list' %}" class="btn btn-light border">Cancel</a>
+      <button type="submit" class="btn btn-brand px-4">Record Payment</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

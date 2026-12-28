@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Edit Member{% else %}Add New Member{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{% if is_edit %}Edit {{ member.display_name }}{% else %}Register New Member{% endif %}</h1>
+    <p class="page-subtitle">Configure account credentials, role, and membership tier.</p>
+  </div>
+  <a href="{% url 'accounts:member_list' %}" class="btn btn-light border btn-sm">Back to Members</a>
+</div>
+
+<div class="surface-card" style="max-width:860px;">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="row g-3">
+        {% for field in form %}
+        <div class="col-md-{% if field.name == 'address' or field.name == 'avatar' %}12{% else %}6{% endif %}">
+          {% if field.field.widget.input_type == 'checkbox' %}
+          <div class="form-check mt-4">
+            {{ field }}
+            <label class="form-check-label">{{ field.label }}</label>
+          </div>
+          {% else %}
+          <label class="form-label">{{ field.label }}</label>
+          {{ field }}
+          {% endif %}
+          {% if field.help_text %}<div class="form-text small">{{ field.help_text }}</div>{% endif %}
+          {% for err in field.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-4 pt-3 border-top d-flex gap-2 justify-content-end">
+        <a href="{% url 'accounts:member_list' %}" class="btn btn-light border">Cancel</a>
+        <button type="submit" class="btn btn-brand px-4">{% if is_edit %}Save Changes{% else %}Create Member{% endif %}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ member.display_name }} — Member Profile{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="d-flex align-items-center gap-3">
+    <div class="avatar-circle" style="width:54px;height:54px;font-size:18px;">
+      {% if member.avatar %}<img src="{{ member.avatar.url }}" alt="">{% else %}{{ member.initials }}{% endif %}
+    </div>
+    <div>
+      <h1 class="page-title">{{ member.display_name }}</h1>
+      <p class="page-subtitle">{{ member.member_id }} • {{ member.get_role_display }} • {{ member.get_membership_tier_display }} Tier</p>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'circulation:loan_issue' %}?member={{ member.pk }}" class="btn btn-brand btn-sm"><i class="bi bi-journal-arrow-up me-1"></i> Issue Book</a>
+    <a href="{% url 'accounts:member_card' member.pk %}" class="btn btn-soft btn-sm"><i class="bi bi-qr-code me-1"></i> ID Card</a>
+    <a href="{% url 'accounts:member_edit' member.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil me-1"></i> Edit</a>
+    <form method="post" action="{% url 'accounts:member_renew' member.pk %}" class="d-inline">
+      {% csrf_token %}<button class="btn btn-outline-success btn-sm" type="submit">Renew +1 Yr</button>
+    </form>
+    <form method="post" action="{% url 'accounts:member_toggle_status' member.pk %}" class="d-inline" data-confirm="Change this member's account status?">
+      {% csrf_token %}
+      <button class="btn btn-outline-danger btn-sm" type="submit">
+        {% if member.membership_status == 'ACTIVE' %}Suspend{% else %}Activate{% endif %}
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Status</div>
+      <div class="mt-1">
+        {% with st=member.effective_status %}
+        <span class="status-pill {% if st == 'ACTIVE' %}pill-success{% elif st == 'EXPIRED' %}pill-warning{% else %}pill-danger{% endif %}">{{ st|title }}</span>
+        {% endwith %}
+      </div>
+      <div class="small text-muted mt-1">Expires {{ member.membership_expiry|date:"M d, Y" }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Active Loans</div>
+      <div class="kpi-value">{{ member.get_active_loans_count }} <span class="fs-6 text-muted fw-normal">/ {{ member.max_loans }}</span></div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Unpaid Fines</div>
+      <div class="kpi-value {% if unpaid_fines %}text-danger{% endif %}">{{ library_settings.currency_symbol|default:"$" }}{{ unpaid_fines|floatformat:2 }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Contact</div>
+      <div class="small fw-medium text-truncate">{{ member.email|default:"—" }}</div>
+      <div class="small text-muted">{{ member.phone|default:"No phone" }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="card-header">Loan History</div>
+      <div class="table-responsive">
+        <table class="table table-modern">
+          <thead><tr><th>Book</th><th>Issued</th><th>Due</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for loan in loans %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ loan.copy.book.title|truncatechars:38 }}</div>
+                <div class="small text-muted">{{ loan.copy.accession_number }}</div>
+              </td>
+              <td class="small">{{ loan.issued_at|date:"M d, Y" }}</td>
+              <td class="small">{{ loan.due_date|date:"M d, Y" }}</td>
+              <td>
+                {% if loan.status == 'RETURNED' %}<span class="status-pill pill-neutral">Returned</span>
+                {% elif loan.is_overdue %}<span class="status-pill pill-danger">Overdue</span>
+                {% else %}<span class="status-pill pill-info">Issued</span>{% endif %}
+              </td>
+              <td class="text-end">
+                {% if loan.status != 'RETURNED' and loan.status != 'LOST' %}
+                <a href="{% url 'circulation:loan_return' loan.pk %}" class="btn btn-sm btn-soft">Return</a>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No loans recorded for this member.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="surface-card mb-4">
+      <div class="card-header">Fines</div>
+      <div class="list-group list-group-flush">
+        {% for f in fines %}
+        <div class="list-group-item px-3 py-2 d-flex justify-content-between align-items-center">
+          <div class="small">
+            <div class="fw-medium">{{ f.get_reason_display }}</div>
+            <div class="text-muted">{{ library_settings.currency_symbol|default:"$" }}{{ f.amount|floatformat:2 }}</div>
+          </div>
+          {% if f.status == 'UNPAID' %}
+          <a href="{% url 'circulation:fine_pay' f.pk %}" class="btn btn-sm btn-warning py-0 px-2">Pay</a>
+          {% else %}
+          <span class="status-pill pill-neutral">{{ f.get_status_display }}</span>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="p-3 text-center text-muted small">No fines on record.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="surface-card">
+      <div class="card-header">Active Reservations</div>
+      <div class="list-group list-group-flush">
+        {% for r in reservations %}
+        <div class="list-group-item px-3 py-2">
+          <div class="fw-medium small">{{ r.book.title }}</div>
+          <div class="small text-muted">{{ r.get_status_display }}</div>
+        </div>
+        {% empty %}
+        <div class="p-3 text-center text-muted small">No reservations.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

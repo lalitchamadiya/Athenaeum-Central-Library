@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Reservations &amp; Hold Queue{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Reservations &amp; Hold Queue</h1>
+    <p class="page-subtitle">Automatically assigns returned copies to the next member in queue.</p>
+  </div>
+</div>
+
+<div class="surface-card p-3 mb-4">
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+    <select name="status" class="form-select form-select-sm" style="max-width:220px;">
+      <option value="">All Statuses</option>
+      {% for val, lbl in statuses %}<option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm btn-brand">Filter</button>
+    <a href="{% url 'circulation:reservation_list' %}" class="btn btn-sm btn-light border">Reset</a>
+  </form>
+</div>
+
+<div class="surface-card">
+  <div class="table-responsive">
+    <table class="table table-modern">
+      <thead>
+        <tr>
+          <th>Book</th>
+          {% if user.is_library_staff %}<th>Member</th>{% endif %}
+          <th>Placed On</th>
+          <th>Copy / Expiry</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in page_obj %}
+        <tr>
+          <td>
+            <a href="{% url 'catalog:book_detail' r.book.slug %}" class="fw-semibold text-dark">{{ r.book.title }}</a>
+            {% if r.queue_position %}<div class="small text-muted">Queue position #{{ r.queue_position }}</div>{% endif %}
+          </td>
+          {% if user.is_library_staff %}
+          <td>
+            <a href="{% url 'accounts:member_detail' r.member.pk %}" class="text-dark">{{ r.member.display_name }}</a>
+            <div class="small text-muted">{{ r.member.member_id }}</div>
+          </td>
+          {% endif %}
+          <td class="small">{{ r.created_at|date:"M d, Y" }}</td>
+          <td class="small">
+            {% if r.copy %}<span class="font-monospace">{{ r.copy.accession_number }}</span>{% endif %}
+            {% if r.expires_at %}<div class="text-muted">Expires {{ r.expires_at|date:"M d" }}</div>{% endif %}
+            {% if not r.copy and not r.expires_at %}—{% endif %}
+          </td>
+          <td>
+            {% if r.status == 'READY' %}<span class="status-pill pill-success">Ready for Pickup</span>
+            {% elif r.status == 'PENDING' %}<span class="status-pill pill-warning">Pending</span>
+            {% elif r.status == 'FULFILLED' %}<span class="status-pill pill-info">Fulfilled</span>
+            {% else %}<span class="status-pill pill-neutral">{{ r.get_status_display }}</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if user.is_library_staff and r.status == 'READY' and r.copy %}
+            <a href="{% url 'circulation:loan_issue' %}?copy={{ r.copy.pk }}&member={{ r.member.pk }}" class="btn btn-sm btn-soft">Issue</a>
+            {% endif %}
+            {% if r.status == 'PENDING' or r.status == 'READY' %}
+            <form method="post" action="{% url 'circulation:reservation_cancel' r.pk %}" class="d-inline" data-confirm="Cancel this reservation?">
+              {% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No reservations found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "partials/pagination.html" %}
+{% endblock %}

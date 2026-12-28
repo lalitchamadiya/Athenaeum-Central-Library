@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Notifications</h1>
+    <p class="page-subtitle">Loan confirmations, due reminders, hold alerts, and fine updates.</p>
+  </div>
+  <form method="post" action="{% url 'circulation:notifications_read_all' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-soft btn-sm"><i class="bi bi-check2-all me-1"></i> Mark All Read</button>
+  </form>
+</div>
+
+<div class="surface-card">
+  <div class="list-group list-group-flush">
+    {% for n in notifications %}
+    <div class="list-group-item px-4 py-3 d-flex align-items-start justify-content-between gap-3 {% if not n.is_read %}bg-light{% endif %}">
+      <div class="d-flex gap-3">
+        <div class="kpi-icon flex-shrink-0" style="width:38px;height:38px;font-size:16px;
+          {% if n.level == 'SUCCESS' %}background:#E3F5EA;color:#166534;
+          {% elif n.level == 'WARNING' %}background:#FEF3C7;color:#92400E;
+          {% elif n.level == 'DANGER' %}background:#FEE2E2;color:#991B1B;
+          {% else %}background:#DBEAFE;color:#1E40AF;{% endif %}">
+          <i class="bi {% if n.level == 'SUCCESS' %}bi-check-circle{% elif n.level == 'WARNING' %}bi-exclamation-triangle{% elif n.level == 'DANGER' %}bi-bell-fill{% else %}bi-info-circle{% endif %}"></i>
+        </div>
+        <div>
+          <div class="fw-semibold">{{ n.title }} {% if not n.is_read %}<span class="badge bg-success ms-1" style="font-size:9.5px;">New</span>{% endif %}</div>
+          <div class="small text-secondary">{{ n.message }}</div>
+          <div class="text-muted" style="font-size:11.5px;">{{ n.created_at|date:"M d, Y • h:i A" }}</div>
+        </div>
+      </div>
+      {% if not n.is_read or n.link %}
+      <form method="post" action="{% url 'circulation:notification_read' n.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-light border text-nowrap">{% if n.link %}Open{% else %}Read{% endif %}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="empty-state">
+      <i class="bi bi-bell-slash"></i>
+      <h5>You're all caught up</h5>
+      <p class="small mb-0">No notifications right now.</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
